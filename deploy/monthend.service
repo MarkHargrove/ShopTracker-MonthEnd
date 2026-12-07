@@ -1,6 +1,7 @@
-# Copy to /etc/systemd/system/, then: sudo systemctl daemon-reload && sudo systemctl enable --now shoptracker-monthend
-# Mirrors partslocator.service. CHECK the --ssl-certfile name against PartsLocator's unit
-# (`systemctl cat partslocator`); it was cut off when we read it.
+# Install:  sudo cp deploy/monthend.service /etc/systemd/system/
+#           sudo systemctl daemon-reload && sudo systemctl enable --now monthend
+# Mirrors partslocator.service. The two --ssl-* paths reuse PartsLocator's certificate;
+# confirm the cert filename with:  systemctl cat partslocator | grep -o 'ssl-certfile [^ ]*'
 [Unit]
 Description=ShopTracker month-end service
 After=network.target postgresql.service

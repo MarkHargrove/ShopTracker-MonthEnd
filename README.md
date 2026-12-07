@@ -39,7 +39,7 @@ Each screenshot is sent to Claude once; the result is cached as JSON beside the 
 Login is off unless `MONTHEND_PASSWORD_HASH` is set (from
 `python -m monthend.cli hash-password`). Set `MONTHEND_SECRET_KEY` either way; it signs
 the session cookie. For the always-on service with TLS, see
-`deploy/shoptracker-monthend.service`; it serves https://shopapps.elms.local:8030.
+`deploy/monthend.service`; it serves https://shopapps.elms.local:8030.
 
 Pages: **Amazon screenshots**, **Chase statement** (upload the .xlsx as downloaded)
 and **Compare**, which ties Chase to the wallet captures (amount + date) and the wallet
