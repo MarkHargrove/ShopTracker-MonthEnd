@@ -72,6 +72,9 @@ TITLES = {
     "not_charged_yet": ("In ShopTracker this month, not charged yet",
                         "Usually timing: ordered late in the month and charged next month. "
                         "Not on this statement, so not part of the needs-attention total."),
+    "amount_match": ("On Chase with no Amazon capture, matched to ShopTracker by amount",
+                     "No wallet row, so no order number; matched on amount and date instead. "
+                     "Check these if anything looks odd."),
     "carried_in": ("Ordered in an earlier month, charged this month",
                    "Timing only. Shown so the ShopTracker monthly total makes sense."),
     "digital": ("Digital orders", "No order to attach to, probably Kindle books, set aside."),
@@ -83,7 +86,7 @@ TITLES = {
 }
 ATTENTION = ("not_posted", "no_wallet_row", "not_charged_yet")
 SET_ASIDE = ("digital", "account_credit", "return_residue", "refunded_unposted")
-TIMING = ("posts_next_month", "carried_in")
+TIMING = ("amount_match", "posts_next_month", "carried_in")
 
 
 @dataclass
@@ -153,7 +156,7 @@ def link_chase_to_wallet(chase_lines, wallet: list[WalletRow]) -> None:
 
 def reconcile(period: str, chase_charges, wallet: list[WalletRow], purchases: list,
               charged_orders_ever: set, handled: Optional[dict] = None) -> Report:
-    from cc_matcher.matcher import canon
+    from cc_matcher.matcher import canon, match as amount_match
     handled = handled or {}
     lo, hi = month_bounds(period)
 
@@ -178,13 +181,36 @@ def reconcile(period: str, chase_charges, wallet: list[WalletRow], purchases: li
 
     # Wallet rows that are on this statement, grouped by order.
     on_statement = defaultdict(list)
+    no_wallet = []
     for c in chase_lines:
         if c.wallet is None:
+            no_wallet.append(c)
+        else:
+            on_statement[_norm_order(c.wallet.order_number)].append(c.wallet)
+
+    # Chase lines with no wallet row have no order number, so fall back to ShopTracker's
+    # existing amount matcher -- but only against purchases the order-number pass didn't
+    # claim. This is what picks up an order posted late, dated in an earlier month.
+    claimed = {by_order[o]["id"] for o in on_statement if o in by_order}
+    pool = [p for p in purchases if canon(p["vendor"]) == "AMAZON" and p["id"] not in claimed]
+    sales = [c for c in no_wallet if c.amount > 0]
+    for c in sales:
+        c.match, c.ties = None, []
+    amount_match(sales, pool)
+    for c in no_wallet:
+        p = getattr(c, "match", None)
+        if p:
+            claimed.add(p["id"])
+            rep.accounted += c.amount
+            rep.shoptracker_recorded += float(p["total"] or 0)
+            add(Item("amount_match", c.post_date, c.amount, _norm_order(p.get("order_number")),
+                     p.get("entered_by"), c.descriptor,
+                     detail=f"ShopTracker order of {p['transaction_date']}"
+                            + (f"; {c.note}" if c.note else "")))
+        else:
             add(Item("no_wallet_row", c.post_date, c.amount, description=c.descriptor,
                      detail=_no_wallet_hint(c, lo)))
             rep.attention += c.amount
-        else:
-            on_statement[_norm_order(c.wallet.order_number)].append(c.wallet)
 
     for order, rows in on_statement.items():
         net = round(sum(w.amount for w in rows), 2)
@@ -244,7 +270,7 @@ def reconcile(period: str, chase_charges, wallet: list[WalletRow], purchases: li
         if not (lo <= ordered <= hi):
             continue
         o = _norm_order(p.get("order_number"))
-        if o and o in charged_orders_ever:
+        if (o and o in charged_orders_ever) or p["id"] in claimed:
             continue
         if not o and any(abs(c.amount - float(p["total"])) < 0.005 for c in chase_lines):
             continue        # no order number, but an exact amount is on the statement

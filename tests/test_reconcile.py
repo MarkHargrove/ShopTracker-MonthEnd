@@ -79,3 +79,18 @@ def test_handled_table_roundtrip(db):
     assert handled.all_marks()["not_posted|111-S|42.00|2026-11-05"]["note"] == "posted now"
     handled.unmark("not_posted|111-S|42.00|2026-11-05")
     assert handled.all_marks() == {}
+
+
+def test_no_wallet_row_falls_back_to_amount_match():
+    # Charged Oct 31, posted Nov 1, no wallet row; the order was posted late in ShopTracker.
+    chase = [chase_line(D(2026, 11, 1), 247.26), chase_line(D(2026, 11, 1), 31.99),
+             chase_line(D(2026, 11, 6), 50.00)]
+    wallet = [w(1, D(2026, 11, 5), 50.00, "111-W")]
+    purchases = [purchase("111-LATE", "2026-10-28", 247.26),
+                 purchase("111-W", "2026-11-03", 50.00),
+                 purchase("111-DUP", "2026-10-20", 50.00)]       # same amount, unclaimed
+    r = rc.reconcile("2026-11", chase, wallet, purchases, {"111-W"})
+    assert [(i.order_number, i.amount) for i in r.items["amount_match"]] == [("111-LATE", 247.26)]
+    assert [i.amount for i in r.items["no_wallet_row"]] == [31.99]
+    assert r.accounted == 297.26 and r.attention == 31.99
+    assert round(r.accounted + r.set_aside + r.attention, 2) == r.chase_net
