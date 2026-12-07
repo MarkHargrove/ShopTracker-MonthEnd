@@ -1,0 +1,3 @@
+[submodule "shoptracker"]
+	path = shoptracker
+	url = https://github.com/MarkHargrove/ShopTracker.git

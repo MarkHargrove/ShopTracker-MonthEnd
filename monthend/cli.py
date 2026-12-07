@@ -1,0 +1,67 @@
+"""Command-line check of a capture before the web pages exist.
+
+    python -m monthend.cli show   --period 2026-11 --account NAME
+    python -m monthend.cli add    --period 2026-11 --account NAME FILE...
+    python -m monthend.cli commit --period 2026-11 --account NAME [--replace]
+
+`add` copies screenshots into the capture folder in the order given. `show` parses
+(once per image, then cached), stitches and prints the result.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+from . import capture
+
+
+def _print(result) -> None:
+    for piece, r in result.rows:
+        flag = "" if r.usable else "  SKIP: " + "; ".join(r.problems)
+        amt = f"{r.amount:>9.2f}" if r.amount is not None else "        ?"
+        print(f"  p{piece} {r.charge_date or '??????????'} {amt}  "
+              f"{(r.order_number or '-'):<20} {(r.descriptor or '')[:30]:<30}"
+              f" {r.payment_method or ''}{flag}")
+    print()
+    for t in result.tie_points:
+        print(f"  tie after piece {t.after_piece}: {'OK' if t.ok else 'BROKEN'}  {t.detail}")
+    for w in result.warnings:
+        print(f"  warning: {w}")
+    if result.covered:
+        net = sum(r.amount for r in result.usable)
+        print(f"\n  {len(result.usable)} usable rows, {result.covered[0]} .. "
+              f"{result.covered[1]}, net ${net:,.2f}")
+        if len(result.payment_methods) > 1:
+            print(f"  payment methods: {dict(result.payment_methods)}")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="monthend.cli")
+    ap.add_argument("action", choices=["show", "add", "commit"])
+    ap.add_argument("--period", required=True)
+    ap.add_argument("--account", required=True)
+    ap.add_argument("--replace", action="store_true")
+    ap.add_argument("files", nargs="*", type=Path)
+    a = ap.parse_args(argv)
+    folder = capture.capture_dir(a.period, a.account)
+
+    if a.action == "add":
+        for f in a.files:
+            print(capture.save_piece(folder, f.read_bytes(), f.suffix))
+        return 0
+    result = capture.parse_and_stitch(folder, a.period)
+    _print(result)
+    if a.action == "commit":
+        out = capture.commit(result, a.account, a.period,
+                             piece_count=len(capture.pieces(folder)), replace=a.replace)
+        if out.conflicts:
+            print("\nNot committed: overlaps existing batch(es) "
+                  + ", ".join(f"#{b['id']} {b['covered_from']}..{b['covered_to']}"
+                              for b in out.conflicts) + ". Use --replace.")
+            return 1
+        print(f"\ncommitted batch #{out.batch_id}"
+              + (f", replaced {out.replaced}" if out.replaced else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
