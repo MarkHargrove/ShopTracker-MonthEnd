@@ -4,6 +4,7 @@
     python -m monthend.cli add    --period 2026-11 --account NAME FILE...
     python -m monthend.cli commit --period 2026-11 --account NAME [--replace]
     python -m monthend.cli hash-password
+    python -m monthend.cli reset  --period 2026-11 [--yes]
 
 `add` copies screenshots into the capture folder in the order given. `show` parses
 (once per image, then cached), stitches and prints the result.
@@ -37,10 +38,11 @@ def _print(result) -> None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="monthend.cli")
-    ap.add_argument("action", choices=["show", "add", "commit", "hash-password"])
+    ap.add_argument("action", choices=["show", "add", "commit", "hash-password", "reset"])
     ap.add_argument("--period")
     ap.add_argument("--account")
     ap.add_argument("--replace", action="store_true")
+    ap.add_argument("--yes", action="store_true", help="reset without asking")
     ap.add_argument("files", nargs="*", type=Path)
     a = ap.parse_args(argv)
     if a.action == "hash-password":
@@ -51,6 +53,27 @@ def main(argv=None) -> int:
             print("Passwords differ.")
             return 1
         print(f"MONTHEND_PASSWORD_HASH={hash_password(pw)}")
+        return 0
+    if a.action == "reset":
+        if not a.period:
+            ap.error("--period is required")
+        from . import reset
+        p = reset.plan(a.period)
+        print(f"Reset {a.period} will:")
+        for b in p.batches:
+            print(f"  delete Amazon batch #{b['id']} ({b['account']}, {b['covered_from']} to "
+                  f"{b['covered_to']}, {b['row_count']} rows)")
+        print(f"  remove {len(p.marks)} handled mark(s)")
+        print(f"  move {p.folder} aside" if p.folder else "  (no files for this month)")
+        print("It will not touch ShopTracker purchases, or batches this app didn't create.")
+        if not (p.batches or p.marks or p.folder):
+            print("Nothing to reset.")
+            return 0
+        if not a.yes and input("Go ahead? [y/N] ").strip().lower() != "y":
+            print("Nothing changed.")
+            return 1
+        moved = reset.execute(p)
+        print("Done." + (f" Files moved to {moved}" if moved else ""))
         return 0
     if not (a.period and a.account):
         ap.error("--period and --account are required")
