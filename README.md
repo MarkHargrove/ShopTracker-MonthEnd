@@ -34,12 +34,12 @@ Each screenshot is sent to Claude once; the result is cached as JSON beside the 
 
 ## Web app
 
-    .venv/bin/uvicorn monthend.web:app --host 0.0.0.0 --port 8020     # quick test, plain http
+    .venv/bin/uvicorn monthend.web:app --host 0.0.0.0 --port 8030     # quick test, plain http
 
 Login is off unless `MONTHEND_PASSWORD_HASH` is set (from
 `python -m monthend.cli hash-password`). Set `MONTHEND_SECRET_KEY` either way; it signs
 the session cookie. For the always-on service with TLS, see
-`deploy/shoptracker-monthend.service`; it serves https://shopapps.elms.local:8020.
+`deploy/shoptracker-monthend.service`; it serves https://shopapps.elms.local:8030.
 
 Pages: **Amazon screenshots**, **Chase statement** (upload the .xlsx as downloaded)
 and **Compare**, which ties Chase to the wallet captures (amount + date) and the wallet

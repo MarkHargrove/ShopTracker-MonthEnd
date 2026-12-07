@@ -10,7 +10,7 @@ Type=simple
 User=mark
 Group=mark
 WorkingDirectory=/home/mark/ShopTracker-MonthEnd
-ExecStart=/home/mark/ShopTracker-MonthEnd/.venv/bin/uvicorn monthend.web:app --host 0.0.0.0 --port 8020 --ssl-keyfile /home/mark/PartsLocator/certs/server.key --ssl-certfile /home/mark/PartsLocator/certs/server.crt
+ExecStart=/home/mark/ShopTracker-MonthEnd/.venv/bin/uvicorn monthend.web:app --host 0.0.0.0 --port 8030 --ssl-keyfile /home/mark/PartsLocator/certs/server.key --ssl-certfile /home/mark/PartsLocator/certs/server.crt
 Restart=on-failure
 RestartSec=3
 
