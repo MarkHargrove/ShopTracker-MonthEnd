@@ -70,10 +70,11 @@ TITLES = {
     "posts_next_month": ("Charged late in the month, on next month's statement",
                          "Timing only. These will match next month."),
     "not_charged_yet": ("In ShopTracker this month, not charged yet",
-                        "Usually timing: ordered late in the month and charged next month."),
+                        "Usually timing: ordered late in the month and charged next month. "
+                        "Not on this statement, so not part of the needs-attention total."),
     "carried_in": ("Ordered in an earlier month, charged this month",
                    "Timing only. Shown so the ShopTracker monthly total makes sense."),
-    "digital": ("Digital orders", "Not shipped goods; set aside."),
+    "digital": ("Digital orders", "No order to attach to, probably Kindle books, set aside."),
     "account_credit": ("Account-level credits", "No order to attach to; set aside."),
     "return_residue": ("Returns that kept a small fee",
                        "Refunded except a non-refundable delivery fee; set aside."),
@@ -102,6 +103,9 @@ class Report:
         """Needs-attention total less what has been marked handled."""
         return round(sum(i.amount for k in ATTENTION if k != "not_charged_yet"
                          for i in self.open_items(k)), 2)
+
+    def open_total(self, kind: str) -> float:
+        return round(sum(i.amount for i in self.open_items(kind)), 2)
 
     def open_items(self, kind: str) -> list[Item]:
         return [i for i in self.items.get(kind, []) if not i.handled]

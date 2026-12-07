@@ -26,6 +26,10 @@
         </form>{% endif %}</td>
     </tr>
     {% endfor %}
+    {% if action and open|length > 1 %}
+    <tr class="tot"><td colspan="4" style="font-weight:600">Total{% if done %} not yet handled{% endif %}</td>
+      <td class="n" style="font-weight:600">{{ money(r.open_total(kind)) }}</td><td></td></tr>
+    {% endif %}
   </table></div>
   {% endif %}
 {% endmacro %}
@@ -44,6 +48,7 @@
     <div class="small mut">ShopTracker recorded {{ dollars(r.shoptracker_recorded) }} for them</div></div>
   <div><b style="font-size:20px;display:block">{{ dollars(r.set_aside) }}</b>set aside</div>
   <div><b style="font-size:20px;display:block;color:{{ 'var(--bad)' if r.attention_open else 'var(--ok)' }}">{{ dollars(r.attention_open) }}</b>needs attention
+    <div class="small mut">{% for k in ATTENTION if k != 'not_charged_yet' and r.open_items(k) %}{{ '+ ' if not loop.first }}{{ dollars(r.open_total(k)) }} ({{ T[k][0] }}){% if not loop.last %}<br>{% endif %}{% endfor %}</div>
     {% if r.attention_open != r.attention %}<div class="small mut">{{ dollars(r.attention - r.attention_open) }} marked handled</div>{% endif %}</div>
 </div>
 
