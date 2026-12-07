@@ -114,3 +114,9 @@ def test_chase_upload(client, tmp_path):
     r = client.post("/chase", data={"period": "2026-11"},
                     files={"file": ("bad.csv", b"a,b\n1,2\n", "text/csv")})
     assert "Couldn" in r.text and not list((tmp_path / "2026-11/chase").iterdir())
+
+
+def test_reconcile_page_without_statement(client):
+    login(client)
+    r = client.get("/reconcile?period=2026-11")
+    assert r.status_code == 200 and "No Chase statement uploaded" in r.text

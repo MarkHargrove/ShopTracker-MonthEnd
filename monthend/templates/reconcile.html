@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Compare · {{ period }}{% endblock %}
+{% macro money(v) %}{{ "{:,.2f}".format(v) }}{% endmacro %}
+{% macro dollars(v) %}{{ '-' if v < 0 }}${{ "{:,.2f}".format(v|abs) }}{% endmacro %}
+{% macro section(kind, r, action=True) %}
+  {% set open = r.open_items(kind) %}{% set done = r.handled_items(kind) %}
+  {% if open or done %}
+  <h2 id="{{ kind }}">{{ T[kind][0] }} <span class="mut" style="font-weight:400">({{ open|length }}{% if done %}, {{ done|length }} handled{% endif %})</span></h2>
+  <p class="mut small" style="margin-top:-6px">{{ T[kind][1] }}</p>
+  <div class="card" style="padding:8px 12px"><table>
+    <tr><th>Date</th><th>Order</th><th>Account</th><th>Description</th><th class="n">Amount</th><th></th></tr>
+    {% for i in open + done %}
+    <tr class="{{ 'skip' if i.handled }}">
+      <td style="white-space:nowrap">{{ i.date }}</td>
+      <td>{% if i.order_number and not i.order_number.startswith('D01') %}<a href="https://www.amazon.com/gp/your-account/order-details?orderID={{ i.order_number }}" target="_blank">{{ i.order_number }}</a>{% else %}{{ i.order_number or '' }}{% endif %}</td>
+      <td>{{ i.account or '' }}</td>
+      <td>{{ i.description }}{% if i.detail %}<div class="small mut">{{ i.detail }}</div>{% endif %}
+          {% if i.handled and i.handled.note %}<div class="small">Note: {{ i.handled.note }}</div>{% endif %}</td>
+      <td class="n">{{ money(i.amount) }}</td>
+      <td style="white-space:nowrap">{% if action %}
+        <form method="post" action="/reconcile/handle" style="display:flex;gap:6px">
+          <input type="hidden" name="period" value="{{ period }}"><input type="hidden" name="key" value="{{ i.key }}">
+          <input type="hidden" name="kind" value="{{ kind }}">
+          {% if i.handled %}<input type="hidden" name="undo" value="true"><button class="link">undo</button>
+          {% else %}<input name="note" placeholder="note" style="width:110px;padding:3px 6px"><button style="padding:3px 10px">Handled</button>{% endif %}
+        </form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+{% endmacro %}
+{% block main %}
+<h1>Compare: Chase, Amazon, ShopTracker</h1>
+<form class="pick" style="margin:10px 0 0"><label class="small mut">Statement month
+  <input type="month" name="period" value="{{ period }}" onchange="this.form.submit()"></label></form>
+
+{% if error %}<div class="msg error">{{ error }}</div>{% endif %}
+{% set r = report %}
+{% if r %}
+<p class="mut small">Chase file {{ chase_file }} · Amazon captures for {{ r.wallet_accounts|join(', ') or 'no accounts yet' }}</p>
+<div class="card" style="display:flex;gap:28px;flex-wrap:wrap">
+  <div><b style="font-size:20px;display:block">{{ dollars(r.chase_net) }}</b>Amazon on Chase ({{ r.chase_lines|length }} lines)</div>
+  <div><b style="font-size:20px;display:block">{{ dollars(r.accounted) }}</b>matched to ShopTracker orders
+    <div class="small mut">ShopTracker recorded {{ dollars(r.shoptracker_recorded) }} for them</div></div>
+  <div><b style="font-size:20px;display:block">{{ dollars(r.set_aside) }}</b>set aside</div>
+  <div><b style="font-size:20px;display:block;color:{{ 'var(--bad)' if r.attention_open else 'var(--ok)' }}">{{ dollars(r.attention_open) }}</b>needs attention
+    {% if r.attention_open != r.attention %}<div class="small mut">{{ dollars(r.attention - r.attention_open) }} marked handled</div>{% endif %}</div>
+</div>
+
+{% set ns = namespace(any=false) %}
+{% for k in ATTENTION %}{% if r.open_items(k) %}{% set ns.any = true %}{% endif %}{% endfor %}
+{% if not ns.any %}<div class="msg ok">Nothing needs attention.</div>{% endif %}
+{% for k in ATTENTION %}{{ section(k, r) }}{% endfor %}
+{% for k in TIMING %}{{ section(k, r, action=False) }}{% endfor %}
+{% for k in SET_ASIDE %}{{ section(k, r, action=False) }}{% endfor %}
+{% endif %}
+{% endblock %}

@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import capture, chase, config
+from . import capture, chase, config, handled, reconcile
 from .amazon_parse import MEDIA_TYPES, ParseError, parse_screenshot
 from .auth import check_password
 from .stitch import stitch
@@ -317,3 +317,44 @@ def chase_upload(request: Request, period: str = Form(...), file: UploadFile = F
     if f"{lo:%Y-%m}" != period or f"{hi:%Y-%m}" != period:
         _flash(request, "warn", f"Those dates aren't all in {period}. Is this the right month's file?")
     return RedirectResponse(f"/chase?period={period}", status_code=303)
+
+
+# --- Reconciliation ------------------------------------------------------------
+
+@app.get("/reconcile")
+def reconcile_page(request: Request, period: Optional[str] = None):
+    require_login(request)
+    period = _check_period(period or request.session.get("period") or previous_month())
+    request.session["period"] = period
+    ctx = {"login_enabled": bool(config.password_hash()), "nav": "reconcile",
+           "period": period, "report": None, "error": None, "flash": _pop_flash(request),
+           "T": reconcile.TITLES, "ATTENTION": reconcile.ATTENTION,
+           "SET_ASIDE": reconcile.SET_ASIDE, "TIMING": reconcile.TIMING}
+    files = chase_files(period)
+    if not files:
+        ctx["error"] = f"No Chase statement uploaded for {period} yet."
+        return templates.TemplateResponse(request, "reconcile.html", ctx)
+    try:
+        charges = chase.load(files[-1])
+        wallet, purchases, charged_ever = reconcile.load_inputs(period)
+        ctx["report"] = reconcile.reconcile(period, charges, wallet, purchases,
+                                            charged_ever, handled.all_marks())
+        ctx["chase_file"] = files[-1].name
+    except Exception as e:
+        log.exception("reconcile failed")
+        ctx["error"] = f"Couldn't build the comparison: {e}"
+    return templates.TemplateResponse(request, "reconcile.html", ctx)
+
+
+@app.post("/reconcile/handle")
+def reconcile_handle(request: Request, period: str = Form(...), key: str = Form(...),
+                     kind: str = Form(...), note: str = Form(""), undo: bool = Form(False)):
+    require_login(request)
+    period = _check_period(period)
+    if kind not in reconcile.TITLES:
+        raise HTTPException(400)
+    if undo:
+        handled.unmark(key)
+    else:
+        handled.mark(key, kind, note.strip() or None)
+    return RedirectResponse(f"/reconcile?period={period}#{kind}", status_code=303)

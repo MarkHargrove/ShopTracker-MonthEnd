@@ -27,5 +27,5 @@ def db():
     from monthend.shoptracker import database
     database.initialize()
     with database.get_connection() as conn:
-        conn.cursor().execute("TRUNCATE charge_batches, charges RESTART IDENTITY CASCADE")
+        conn.cursor().execute("CREATE TABLE IF NOT EXISTS monthend_handled (key TEXT PRIMARY KEY, kind TEXT NOT NULL, note TEXT, handled_at TIMESTAMPTZ NOT NULL DEFAULT now()); TRUNCATE charge_batches, charges, monthend_handled RESTART IDENTITY CASCADE")
     return database

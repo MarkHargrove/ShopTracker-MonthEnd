@@ -41,7 +41,11 @@ Login is off unless `MONTHEND_PASSWORD_HASH` is set (from
 the session cookie. For the always-on service with TLS, see
 `deploy/shoptracker-monthend.service`; it serves https://shopapps.elms.local:8020.
 
-Pages so far: login, and **Amazon screenshots**: pick the account and month, paste each
+Pages: **Amazon screenshots**, **Chase statement** (upload the .xlsx as downloaded)
+and **Compare**, which ties Chase to the wallet captures (amount + date) and the wallet
+to ShopTracker (order number), then lists what needs attention, timing items and what
+was set aside. Items can be marked handled; marks carry across months (table
+`monthend_handled`, created by this app). Also **Amazon screenshots**: pick the account and month, paste each
 screenshot with Ctrl+V (top of the Transactions page first), review the joins and the
 rows, then save. Saving over an existing capture for the same dates asks to replace it.
 
