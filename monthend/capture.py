@@ -1,7 +1,8 @@
 """Amazon capture sessions: keep the screenshots, parse, stitch, commit.
 
-Files live under <data>/captures/<YYYY-MM>/<account>/piece-NN.<ext>, each with its
-parsed JSON beside it. Screenshots are kept for provenance.
+Files live under <data>/<YYYY-MM>/amazon/<account>/piece-NN.<ext>, each with its
+parsed JSON beside it. Screenshots are kept for provenance. The Chase CSV for the
+same month goes in <data>/<YYYY-MM>/chase/.
 """
 from __future__ import annotations
 
@@ -26,9 +27,14 @@ def _slug(account: str) -> str:
 
 
 def capture_dir(period: str, account: str, root: Optional[Path] = None) -> Path:
+    return month_dir(period, root) / "amazon" / _slug(account)
+
+
+def month_dir(period: str, root: Optional[Path] = None) -> Path:
+    """<data>/<YYYY-MM>: everything imported for one statement month."""
     if not re.fullmatch(r"\d{4}-\d{2}", period):
         raise ValueError(f"period must be YYYY-MM, got {period!r}")
-    return (root or config.data_dir()) / "captures" / period / _slug(account)
+    return (root or config.data_dir()) / period
 
 
 def pieces(folder: Path) -> list[Path]:

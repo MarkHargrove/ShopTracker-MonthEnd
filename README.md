@@ -9,7 +9,8 @@ share one schema. Update it with `git submodule update --remote shoptracker`, ru
 tests, and commit the new pin.
 
 No financial data belongs in this repository. Screenshots, parsed JSON and card exports
-live under `data/` (gitignored) or `MONTHEND_DATA_DIR`.
+live under `data/` (gitignored) or `MONTHEND_DATA_DIR`, one folder per statement month:
+`2026-11/amazon/<account>/piece-NN.png` (with its parsed `.json`) and `2026-11/chase/`.
 
 ## Setup
 
