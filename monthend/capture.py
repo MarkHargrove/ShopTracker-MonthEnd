@@ -109,3 +109,14 @@ def commit(result: StitchResult, account: str, period: str, piece_count: int,
     for b in overlaps:
         database.delete_charge_batch(b["id"])
     return CommitOutcome(batch_id=batch_id, replaced=[b["id"] for b in overlaps])
+
+
+def remove_last_piece(folder: Path) -> Optional[Path]:
+    """Undo the most recent paste: the image and its parsed JSON."""
+    existing = pieces(folder)
+    if not existing:
+        return None
+    last = existing[-1]
+    last.with_suffix(".json").unlink(missing_ok=True)
+    last.unlink()
+    return last

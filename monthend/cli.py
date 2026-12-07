@@ -3,6 +3,7 @@
     python -m monthend.cli show   --period 2026-11 --account NAME
     python -m monthend.cli add    --period 2026-11 --account NAME FILE...
     python -m monthend.cli commit --period 2026-11 --account NAME [--replace]
+    python -m monthend.cli hash-password
 
 `add` copies screenshots into the capture folder in the order given. `show` parses
 (once per image, then cached), stitches and prints the result.
@@ -36,12 +37,23 @@ def _print(result) -> None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="monthend.cli")
-    ap.add_argument("action", choices=["show", "add", "commit"])
-    ap.add_argument("--period", required=True)
-    ap.add_argument("--account", required=True)
+    ap.add_argument("action", choices=["show", "add", "commit", "hash-password"])
+    ap.add_argument("--period")
+    ap.add_argument("--account")
     ap.add_argument("--replace", action="store_true")
     ap.add_argument("files", nargs="*", type=Path)
     a = ap.parse_args(argv)
+    if a.action == "hash-password":
+        import getpass
+        from .auth import hash_password
+        pw = getpass.getpass("Password: ")
+        if pw != getpass.getpass("Again: "):
+            print("Passwords differ.")
+            return 1
+        print(f"MONTHEND_PASSWORD_HASH={hash_password(pw)}")
+        return 0
+    if not (a.period and a.account):
+        ap.error("--period and --account are required")
     folder = capture.capture_dir(a.period, a.account)
 
     if a.action == "add":

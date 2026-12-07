@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% set nav = 'import' %}
+{% block title %}Amazon screenshots · {{ account }} · {{ period }}{% endblock %}
+{% block main %}
+<style>
+.pick{display:flex;gap:28px;align-items:end;flex-wrap:wrap}
+.pick label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.acct{display:flex;gap:8px}
+.acct a{padding:8px 18px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);background:#fff}
+.acct a.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+#drop{border:2px dashed #c9ccd3;border-radius:10px;padding:26px;text-align:center;background:#fff;margin:16px 0}
+#drop.over{border-color:var(--acc);background:#f2f6fd}
+#drop .big{font-size:18px;font-weight:600}
+#status{min-height:1.5em}
+.thumbs{display:flex;gap:12px;flex-wrap:wrap}
+.thumbs figure{margin:0;width:150px}
+.thumbs img{width:150px;height:110px;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:6px}
+.thumbs figcaption{font-size:13px;color:var(--mut)}
+.totals{display:flex;gap:28px;font-size:15px}
+.totals b{font-size:20px;display:block}
+</style>
+
+<h1>Amazon screenshots</h1>
+<p class="mut">Paste each screenshot of the Transactions page in order, top of the page first.
+Each one should start with the last transaction of the one before.</p>
+
+{% for kind, text in flash %}
+  <div class="msg {{ kind }}">{{ text }}
+  {% if kind == 'conflict' %}
+    <form method="post" action="/import/commit" style="display:inline;margin-left:10px">
+      <input type="hidden" name="period" value="{{ period }}"><input type="hidden" name="account" value="{{ account }}">
+      <input type="hidden" name="replace" value="true">
+      <button class="primary">Replace it</button>
+    </form>
+  {% endif %}
+  </div>
+{% endfor %}
+
+<div class="card pick">
+  <div>
+    <label>Whose Amazon account?</label>
+    <div class="acct">
+      {% for a in accounts %}<a href="/import?period={{ period }}&account={{ a|urlencode }}" class="{{ 'on' if a == account }}">{{ a }}</a>{% endfor %}
+    </div>
+  </div>
+  <div>
+    <label for="period">Statement month</label>
+    <input type="month" id="period" value="{{ period }}"
+      onchange="location='/import?account={{ account|urlencode }}&period='+this.value">
+  </div>
+</div>
+
+{% if saved %}
+  <div class="msg info">Already saved for {{ account }}:
+  {% for b in saved %}batch #{{ b.id }}, {{ b.covered_from }} to {{ b.covered_to }}{{ ", " if not loop.last }}{% endfor %}.
+  Saving again will offer to replace it.</div>
+{% endif %}
+{% if db_error %}<div class="msg warn">Can't reach the database right now: {{ db_error }}</div>{% endif %}
+
+<div id="drop">
+  <div class="big">Press Ctrl+V to paste a screenshot of {{ account }}'s account</div>
+  <div class="mut small">or drop image files here, or <label style="text-decoration:underline;cursor:pointer">
+    choose files<input type="file" id="pick" accept="image/*" multiple hidden></label></div>
+  <div id="status" class="small"></div>
+</div>
+
+{% if files %}
+<div class="card">
+  <div class="thumbs">
+    {% for f in files %}
+    <figure><a href="/files/{{ period }}/{{ account|urlencode }}/{{ f.name }}" target="_blank">
+      <img src="/files/{{ period }}/{{ account|urlencode }}/{{ f.name }}" alt="Screenshot {{ loop.index }}"></a>
+      <figcaption>Screenshot {{ loop.index }}</figcaption></figure>
+    {% endfor %}
+  </div>
+  <form method="post" action="/import/remove-last" style="margin-top:10px">
+    <input type="hidden" name="period" value="{{ period }}"><input type="hidden" name="account" value="{{ account }}">
+    <button class="link">Remove the last screenshot</button>
+  </form>
+</div>
+{% endif %}
+
+{% for e in errors %}<div class="msg error">{{ e }}</div>{% endfor %}
+
+{% if result %}
+  <h2>Joining the screenshots</h2>
+  {% if not result.tie_points %}<p class="mut small">One screenshot, so nothing to join.</p>{% endif %}
+  {% for t in result.tie_points %}
+    <div class="msg {{ 'ok' if t.ok else 'error' }}">Between screenshots {{ t.after_piece }} and {{ t.after_piece + 1 }}:
+      {{ 'they overlap correctly' if t.ok else 'they don\'t overlap by one transaction' }}. <span class="small">{{ t.detail }}</span></div>
+  {% endfor %}
+  {% for w in result.warnings %}<div class="msg warn">{{ w }}</div>{% endfor %}
+
+  <h2>Transactions</h2>
+  <div class="card">
+    {% if result.covered %}
+    <div class="totals" style="margin-bottom:14px">
+      <div><b>{{ result.usable|length }}</b>transactions</div>
+      <div><b>{{ result.covered[0] }} to {{ result.covered[1] }}</b>dates covered</div>
+      <div><b>${{ "{:,.2f}".format(net) }}</b>net charged</div>
+    </div>
+    {% endif %}
+    <table>
+      <tr><th>#</th><th>Date</th><th>Order</th><th>Description</th><th class="n">Amount</th><th></th></tr>
+      {% for piece, r in result.rows %}
+      <tr class="{{ '' if r.usable else 'skip' }}">
+        <td class="mut">{{ piece }}</td>
+        <td>{{ r.charge_date or '?' }}</td>
+        <td>{{ r.order_number or '' }}</td>
+        <td>{{ r.descriptor or '' }}</td>
+        <td class="n">{{ "{:,.2f}".format(r.amount) if r.amount is not none else '?' }}</td>
+        <td>{% if not r.usable %}<span class="tag bad">not saved: {{ r.problems|join('; ') }}</span>
+            {% elif r.kind == 'refund' %}<span class="tag">refund</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <form method="post" action="/import/commit" class="card">
+    <input type="hidden" name="period" value="{{ period }}"><input type="hidden" name="account" value="{{ account }}">
+    <p style="margin-top:0"><label class="small mut">Note (optional)<br>
+      <input name="note" style="width:100%" placeholder="e.g. all of November"></label></p>
+    {% if not result.tie_points_ok %}
+      <p class="msg error"><label><input type="checkbox" required> Save anyway. I understand
+        transactions may be missing between screenshots.</label></p>
+    {% endif %}
+    <button class="primary" {{ 'disabled' if not result.usable }}>Save {{ result.usable|length }} transactions for {{ account }}</button>
+  </form>
+{% endif %}
+
+<script>
+const PERIOD = {{ period|tojson }}, ACCOUNT = {{ account|tojson }};
+const status = document.getElementById('status'), drop = document.getElementById('drop');
+let busy = false;
+
+async function upload(files) {
+  if (busy || !files.length) return;
+  busy = true;
+  for (let i = 0; i < files.length; i++) {
+    status.textContent = `Reading screenshot${files.length > 1 ? ` ${i+1} of ${files.length}` : ''}... this takes about 20 seconds.`;
+    const fd = new FormData();
+    fd.append('period', PERIOD); fd.append('account', ACCOUNT);
+    fd.append('file', files[i], files[i].name || 'pasted.png');
+    try {
+      const r = await fetch('/import/piece', {method: 'POST', body: fd});
+      const j = await r.json();
+      if (!j.ok) { status.innerHTML = '<span style="color:var(--bad)">' + j.error + '</span>'; busy = false; return; }
+    } catch (e) { status.textContent = 'Upload failed: ' + e; busy = false; return; }
+  }
+  location.reload();
+}
+document.addEventListener('paste', e => {
+  const imgs = [...e.clipboardData.items].filter(it => it.type.startsWith('image/')).map(it => it.getAsFile());
+  if (imgs.length) { e.preventDefault(); upload(imgs); }
+});
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => {
+  e.preventDefault(); drop.classList.remove('over');
+  upload([...e.dataTransfer.files].filter(f => f.type.startsWith('image/')).sort((a, b) => a.name.localeCompare(b.name)));
+});
+document.getElementById('pick').addEventListener('change', e =>
+  upload([...e.target.files].sort((a, b) => a.name.localeCompare(b.name))));
+</script>
+{% endblock %}

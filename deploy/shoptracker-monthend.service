@@ -1,0 +1,18 @@
+# Copy to /etc/systemd/system/, then: sudo systemctl daemon-reload && sudo systemctl enable --now shoptracker-monthend
+# Mirrors partslocator.service. CHECK the --ssl-certfile name against PartsLocator's unit
+# (`systemctl cat partslocator`); it was cut off when we read it.
+[Unit]
+Description=ShopTracker month-end service
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=mark
+Group=mark
+WorkingDirectory=/home/mark/ShopTracker-MonthEnd
+ExecStart=/home/mark/ShopTracker-MonthEnd/.venv/bin/uvicorn monthend.web:app --host 0.0.0.0 --port 8020 --ssl-keyfile /home/mark/PartsLocator/certs/server.key --ssl-certfile /home/mark/PartsLocator/certs/server.crt
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

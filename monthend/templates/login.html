@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block header %}{% endblock %}
+{% block main %}
+<div class="card" style="max-width:380px;margin:12vh auto">
+  <h1>Month-end</h1>
+  {% if not configured %}
+    <p class="msg error">No password is set up yet. Set MONTHEND_PASSWORD_HASH in .env.</p>
+  {% else %}
+  <form method="post" action="/login">
+    <p><input type="password" name="password" placeholder="Password" autofocus required style="width:100%"></p>
+    {% if error %}<p class="msg error">{{ error }}</p>{% endif %}
+    <button class="primary">Log in</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

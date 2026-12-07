@@ -21,3 +21,11 @@ def parse_model() -> str:
 def accounts() -> list[str]:
     raw = os.environ.get("MONTHEND_ACCOUNTS", "")
     return [a.strip() for a in raw.split(",") if a.strip()]
+
+
+def password_hash() -> str:
+    return os.environ.get("MONTHEND_PASSWORD_HASH", "")
+
+
+def secret_key() -> str:
+    return os.environ.get("MONTHEND_SECRET_KEY", "")

@@ -32,6 +32,18 @@ to try them on real screenshots before the web pages exist:
 
 Each screenshot is sent to Claude once; the result is cached as JSON beside the image.
 
+## Web app
+
+    .venv/bin/uvicorn monthend.web:app --host 0.0.0.0 --port 8020     # quick test, plain http
+
+Set `MONTHEND_PASSWORD_HASH` (from `python -m monthend.cli hash-password`) and
+`MONTHEND_SECRET_KEY` in `.env` first. For the always-on service with TLS, see
+`deploy/shoptracker-monthend.service`; it serves https://shopapps.elms.local:8020.
+
+Pages so far: login, and **Amazon screenshots**: pick the account and month, paste each
+screenshot with Ctrl+V (top of the Transactions page first), review the joins and the
+rows, then save. Saving over an existing capture for the same dates asks to replace it.
+
 ## Tests
 
     .venv/bin/pytest
