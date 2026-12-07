@@ -1,5 +1,9 @@
 """Parse one Amazon "Your Payments > Transactions" screenshot into rows.
 
+Layout checked against real November 2026 captures: one row per transaction, each
+carrying its own date ("Nov 30, 2026 · AMZN Mktp US"), card, order number, signed
+amount and a Charged/Refunded status.
+
 Plain module: no web framework, no Qt. The model transcribes what is on screen and
 this code does every interpretation (dates, signs, kinds) deterministically, so a
 mapping fix never needs a re-parse.
@@ -26,23 +30,26 @@ This is a screenshot of Amazon's "Your Payments > Transactions" page. Transcribe
 every transaction row visible on it, top to bottom, exactly as displayed. Do not \
 interpret, total, or correct anything.
 
-The page groups rows under date headings (for example "November 28, 2026"). Rows \
-above the first date heading, under a heading like "In progress", belong to section \
-"in_progress"; all others are "completed".
+Each row normally shows, on its first line, a date and a merchant separated by a dot \
+(for example "Nov 30, 2026 · AMZN Mktp US"); then the card (for example \
+"United Quest •••• 5152"); then "Order #..." or a note such as "Sales tax credit". \
+On the right is the amount with its sign (for example "-$23.95" or "+$6.07") and a \
+status word such as "Charged" or "Refunded". Rows under a heading like "In progress" \
+belong to section "in_progress"; all others are "completed".
 
 For each row give:
 - section: "in_progress" or "completed"
-- date_text: the date heading the row sits under, copied verbatim, or null if none \
-is visible above it on this screenshot
-- payment_method: e.g. "Visa ****1234", verbatim, or null
-- amount_text: the amount verbatim including its sign and currency symbol, \
-e.g. "-$23.45" or "+$5.00"
+- date_text: the row's date, copied verbatim (from a date heading above it if the row \
+itself has none), or null if no date is visible for it
+- payment_method: the card line, verbatim, or null
+- amount_text: the amount verbatim including its sign and currency symbol
 - order_number: the order number without the "Order #" prefix, or null if the row \
 has none (account-level credits have none)
-- merchant: the merchant line, e.g. "AMZN Mktp US", or null
-- label: any other text on the row, e.g. "Refund" or "Sales tax credit", or null
+- merchant: the merchant text after the date, verbatim, or null
+- label: any other text on the row, such as "Sales tax credit", but not the status \
+word "Charged" or "Refunded"; null if none
 - partially_visible: true if the row is cut off by the top or bottom edge of the \
-screenshot so that any of its fields can't be read, else false
+screenshot so that any of its lines can't be read, else false
 
 If a field is unreadable, use null rather than guessing."""
 
@@ -185,7 +192,7 @@ def transcribe_cached(image: Path, client=None, force: bool = False) -> list[dic
 # --- interpretation ------------------------------------------------------------
 
 _AMOUNT_RE = re.compile(r"^\s*([+-])?\s*\$?\s*([\d,]+\.\d{2})\s*$")
-_DATE_FORMATS_WITH_YEAR = ("%B %d, %Y", "%b %d, %Y", "%A, %B %d, %Y")
+_DATE_FORMATS_WITH_YEAR = ("%b %d, %Y", "%B %d, %Y", "%A, %B %d, %Y")
 _DATE_FORMATS_NO_YEAR = ("%B %d", "%b %d", "%A, %B %d")
 
 
