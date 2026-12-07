@@ -44,7 +44,8 @@ tr.skip td{color:var(--mut);background:#fafafa}
 {% block header %}
 <header>
   <span class="brand">Month-end</span>
-  <nav><a href="/import" class="{{ 'on' if nav == 'import' }}">Amazon screenshots</a></nav>
+  <nav><a href="/import" class="{{ 'on' if nav == 'import' }}">Amazon screenshots</a>
+    <a href="/chase" class="{{ 'on' if nav == 'chase' }}">Chase statement</a></nav>
   {% if login_enabled %}<form method="post" action="/logout"><button class="link">Log out</button></form>{% endif %}
 </header>
 {% endblock %}

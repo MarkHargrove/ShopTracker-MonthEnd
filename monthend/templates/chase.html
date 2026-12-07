@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Chase statement · {{ period }}{% endblock %}
+{% block main %}
+<h1>Chase statement</h1>
+<p class="mut">Upload the month's activity file exactly as downloaded from Chase.</p>
+
+{% for kind, text in flash %}<div class="msg {{ kind }}">{{ text }}</div>{% endfor %}
+
+<form method="post" action="/chase" enctype="multipart/form-data" class="card" style="display:flex;gap:24px;align-items:end;flex-wrap:wrap">
+  <div><label class="small mut">Statement month<br>
+    <input type="month" name="period" value="{{ period }}"
+      onchange="location='/chase?period='+this.value"></label></div>
+  <div><label class="small mut">Chase file (.xlsx or .csv)<br>
+    <input type="file" name="file" accept=".xlsx,.csv" required></label></div>
+  <button class="primary">Upload</button>
+</form>
+
+{% if error %}<div class="msg error">Couldn't read {{ current.name }}: {{ error }}</div>{% endif %}
+
+{% if charges %}
+<div class="card">
+  <p style="margin-top:0">Using <b>{{ current.name }}</b>
+    {% if older %}<span class="mut small">({{ older|length }} earlier upload{{ 's' if older|length > 1 }} kept)</span>{% endif %}</p>
+  <div style="display:flex;gap:28px">
+    <div><b style="font-size:20px;display:block">{{ charges|length }}</b>transactions</div>
+    <div><b style="font-size:20px;display:block">{{ span[0] }} to {{ span[1] }}</b>posted</div>
+    <div><b style="font-size:20px;display:block">${{ "{:,.2f}".format(sales_total) }}</b>purchases</div>
+    <div><b style="font-size:20px;display:block">${{ "{:,.2f}".format(amazon_total) }}</b>Amazon, net ({{ amazon|length }})</div>
+  </div>
+</div>
+
+<h2>Amazon on the card</h2>
+<div class="card"><table>
+  <tr><th>Posted</th><th>Description</th><th>Type</th><th class="n">Amount</th></tr>
+  {% for c in amazon|sort(attribute='post_date') %}
+  <tr><td>{{ c.post_date }}</td><td>{{ c.descriptor }}</td><td>{{ c.type }}</td>
+      <td class="n">{{ "{:,.2f}".format(c.amount) }}</td></tr>
+  {% endfor %}
+</table></div>
+{% elif not error %}
+<p class="mut">Nothing uploaded for {{ period }} yet.</p>
+{% endif %}
+{% endblock %}

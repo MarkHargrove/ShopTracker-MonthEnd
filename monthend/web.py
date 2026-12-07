@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import capture, config
+from . import capture, chase, config
 from .amazon_parse import MEDIA_TYPES, ParseError, parse_screenshot
 from .auth import check_password
 from .stitch import stitch
@@ -166,7 +166,7 @@ def import_page(request: Request, period: Optional[str] = None,
         db_error = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
 
     return templates.TemplateResponse(request, "import.html", {
-        "login_enabled": bool(config.password_hash()),
+        "login_enabled": bool(config.password_hash()), "nav": "import",
         "period": period, "account": account, "accounts": accounts,
         "files": files, "result": result, "errors": errors,
         "saved": saved, "db_error": db_error, "flash": _pop_flash(request),
@@ -247,3 +247,73 @@ def piece_image(request: Request, period: str, account: str, name: str):
     if not path.is_file():
         raise HTTPException(404)
     return FileResponse(path, headers={"Cache-Control": "private, max-age=300"})
+
+
+# --- Chase statement -----------------------------------------------------------
+
+def chase_dir(period: str) -> Path:
+    return capture.month_dir(period) / "chase"
+
+
+def chase_files(period: str) -> list[Path]:
+    d = chase_dir(period)
+    if not d.exists():
+        return []
+    return sorted((p for p in d.iterdir() if p.suffix.lower() in (".xlsx", ".csv")),
+                  key=lambda p: p.stat().st_mtime)
+
+
+@app.get("/chase")
+def chase_page(request: Request, period: Optional[str] = None):
+    require_login(request)
+    period = _check_period(period or request.session.get("period") or previous_month())
+    request.session["period"] = period
+    files = chase_files(period)
+    current, charges, error = (files[-1] if files else None), [], None
+    if current:
+        try:
+            charges = chase.load(current)
+        except Exception as e:
+            error = str(e)
+    sales = [c for c in charges if c.type.lower() == "sale"]
+    amazon = [c for c in charges if c.vendor == "AMAZON"]
+    return templates.TemplateResponse(request, "chase.html", {
+        "login_enabled": bool(config.password_hash()), "nav": "chase",
+        "period": period, "current": current, "older": files[:-1], "error": error,
+        "charges": charges, "span": chase.statement_span(charges) if charges else None,
+        "sales_total": sum(c.amount for c in sales),
+        "amazon": amazon, "amazon_total": sum(c.amount for c in amazon),
+        "flash": _pop_flash(request),
+    })
+
+
+@app.post("/chase")
+def chase_upload(request: Request, period: str = Form(...), file: UploadFile = File(...)):
+    require_login(request)
+    period = _check_period(period)
+    name = Path(file.filename or "").name
+    suffix = Path(name).suffix.lower()
+    if suffix not in (".xlsx", ".csv"):
+        _flash(request, "error", "Please choose the .xlsx (or .csv) file downloaded from Chase.")
+        return RedirectResponse(f"/chase?period={period}", status_code=303)
+    data = file.file.read(MAX_IMAGE_BYTES + 1)
+    d = chase_dir(period)
+    d.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^A-Za-z0-9._ -]", "_", Path(name).stem)[:80] or "chase"
+    dest = d / f"{safe}{suffix}"
+    n = 2
+    while dest.exists():
+        dest = d / f"{safe} ({n}){suffix}"
+        n += 1
+    dest.write_bytes(data)
+    try:
+        charges = chase.load(dest)
+    except Exception as e:
+        dest.unlink()
+        _flash(request, "error", f"Couldn't read that file: {e}")
+        return RedirectResponse(f"/chase?period={period}", status_code=303)
+    lo, hi = chase.statement_span(charges)
+    _flash(request, "ok", f"Read {len(charges)} transactions, posted {lo} to {hi}.")
+    if f"{lo:%Y-%m}" != period or f"{hi:%Y-%m}" != period:
+        _flash(request, "warn", f"Those dates aren't all in {period}. Is this the right month's file?")
+    return RedirectResponse(f"/chase?period={period}", status_code=303)

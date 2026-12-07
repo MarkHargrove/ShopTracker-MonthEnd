@@ -102,3 +102,15 @@ def test_no_password_means_no_login(client, monkeypatch):
     r = client.get("/import", follow_redirects=False)
     assert r.status_code == 200 and "Log out" not in r.text
     assert client.get("/login", follow_redirects=False).headers["location"] == "/"
+
+
+def test_chase_upload(client, tmp_path):
+    login(client)
+    from test_chase import CSV
+    r = client.post("/chase", data={"period": "2026-08"},
+                    files={"file": ("Chase5152_Activity.CSV", CSV.encode(), "text/csv")})
+    assert "Read 3 transactions" in r.text and "22.92" in r.text
+    assert (tmp_path / "2026-08/chase/Chase5152_Activity.csv").exists()
+    r = client.post("/chase", data={"period": "2026-11"},
+                    files={"file": ("bad.csv", b"a,b\n1,2\n", "text/csv")})
+    assert "Couldn" in r.text and not list((tmp_path / "2026-11/chase").iterdir())
