@@ -45,7 +45,7 @@ tr.skip td{color:var(--mut);background:#fafafa}
 <header>
   <span class="brand">Month-end</span>
   <nav><a href="/import" class="{{ 'on' if nav == 'import' }}">Amazon screenshots</a></nav>
-  <form method="post" action="/logout"><button class="link">Log out</button></form>
+  {% if login_enabled %}<form method="post" action="/logout"><button class="link">Log out</button></form>{% endif %}
 </header>
 {% endblock %}
 <main>{% block main %}{% endblock %}</main>

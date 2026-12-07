@@ -95,3 +95,10 @@ def test_commit_and_conflict(client, monkeypatch, db):
                                                 "replace": "true"}).text
     assert "Replaced batch" in page
     assert len(db.get_charges("2026-11-01", "2026-11-30", account="Acct One")) == 2
+
+
+def test_no_password_means_no_login(client, monkeypatch):
+    monkeypatch.setenv("MONTHEND_PASSWORD_HASH", "")
+    r = client.get("/import", follow_redirects=False)
+    assert r.status_code == 200 and "Log out" not in r.text
+    assert client.get("/login", follow_redirects=False).headers["location"] == "/"

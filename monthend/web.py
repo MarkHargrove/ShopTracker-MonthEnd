@@ -58,7 +58,8 @@ def _to_login(request: Request, exc: LoginRequired):
 
 
 def require_login(request: Request) -> None:
-    if not request.session.get("auth"):
+    """Login is optional: with no MONTHEND_PASSWORD_HASH set, every page is open."""
+    if config.password_hash() and not request.session.get("auth"):
         raise LoginRequired()
 
 
@@ -102,6 +103,8 @@ def _pop_flash(request: Request) -> list:
 
 @app.get("/login")
 def login_page(request: Request):
+    if not config.password_hash():
+        return RedirectResponse("/", status_code=303)
     return templates.TemplateResponse(request, "login.html", {
         "configured": bool(config.password_hash()), "error": None})
 
@@ -163,6 +166,7 @@ def import_page(request: Request, period: Optional[str] = None,
         db_error = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
 
     return templates.TemplateResponse(request, "import.html", {
+        "login_enabled": bool(config.password_hash()),
         "period": period, "account": account, "accounts": accounts,
         "files": files, "result": result, "errors": errors,
         "saved": saved, "db_error": db_error, "flash": _pop_flash(request),
