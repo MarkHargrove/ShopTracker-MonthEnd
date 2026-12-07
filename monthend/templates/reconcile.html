@@ -12,7 +12,7 @@
     {% for i in open + done %}
     <tr class="{{ 'skip' if i.handled }}">
       <td style="white-space:nowrap">{{ i.date }}</td>
-      <td>{% if i.order_number and not i.order_number.startswith('D01') %}<a href="https://www.amazon.com/gp/your-account/order-details?orderID={{ i.order_number }}" target="_blank">{{ i.order_number }}</a>{% else %}{{ i.order_number or '' }}{% endif %}</td>
+      <td>{% if i.order_number and not i.order_number.startswith('D01') %}<a href="https://www.amazon.com/gp/your-account/order-details?orderID={{ i.order_number }}" target="_blank" title="Opens on Amazon; sign in to {{ i.account or 'the right' }}'s account first">{{ i.order_number }}</a>{% else %}{{ i.order_number or '' }}{% endif %}</td>
       <td>{{ i.account or '' }}</td>
       <td>{{ i.description }}{% if i.detail %}<div class="small mut">{{ i.detail }}</div>{% endif %}
           {% if i.handled and i.handled.note %}<div class="small">Note: {{ i.handled.note }}</div>{% endif %}</td>
